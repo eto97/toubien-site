@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Toubien — Ne plus être la personne à prévenir</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Toubien</h1>
+    <div id="chargement"><p>Chargement…</p></div>
+
+    <div id="question" hidden>
+      <p><span class="prenom-c"></span>, <strong class="prenom-u"></strong> vous a choisi(e) comme
+        personne à prévenir sur Toubien.</p>
+      <p>Si vous vous retirez, vous ne recevrez plus aucun e-mail à son sujet, et
+        <span class="prenom-u"></span> le verra dans l'application.</p>
+      <button id="bouton" type="button">Me retirer</button>
+      <p id="erreur-envoi" class="erreur" role="alert" hidden>Le retrait n'a pas fonctionné. Vérifiez votre connexion et réessayez.</p>
+    </div>
+
+    <div id="fait" hidden>
+      <p role="status"><strong>C'est fait.</strong> Vous ne recevrez plus d'e-mails de Toubien au sujet de
+        <span class="prenom-u"></span>.</p>
+      <p>Si c'est une erreur, demandez à <span class="prenom-u"></span> de vous ajouter à nouveau dans
+        l'application.</p>
+    </div>
+
+    <div id="invalide" hidden>
+      <p class="erreur">Ce lien n'est pas valable. Il a peut-être été mal copié.</p>
+    </div>
+
+    <p class="urgence">Toubien n'est pas un service d'urgence. En cas de danger, appelez le 15 ou le 112.</p>
+  </main>
+
+  <script>
+    // Adresse publique de la fonction Supabase « contact-optout ».
+    const FONCTION = "https://xieusrejetrwheuqperp.supabase.co/functions/v1/contact-optout";
+    const jeton = new URLSearchParams(location.search).get("j") || "";
+    const montrer = (id) => {
+      for (const b of ["chargement", "question", "fait", "invalide"]) {
+        document.getElementById(b).hidden = b !== id;
+      }
+    };
+    const remplir = (infos) => {
+      document.querySelectorAll(".prenom-u").forEach((e) => (e.textContent = infos.prenom_utilisateur));
+      document.querySelectorAll(".prenom-c").forEach((e) => (e.textContent = "Bonjour " + infos.prenom_contact));
+    };
+
+    async function charger() {
+      try {
+        const rep = await fetch(FONCTION + "?j=" + encodeURIComponent(jeton));
+        if (!rep.ok) return montrer("invalide");
+        const infos = await rep.json();
+        remplir(infos);
+        montrer(infos.retire ? "fait" : "question");
+      } catch (e) {
+        montrer("invalide");
+      }
+    }
+
+    document.getElementById("bouton").addEventListener("click", async () => {
+      const bouton = document.getElementById("bouton");
+      bouton.disabled = true;
+      document.getElementById("erreur-envoi").hidden = true;
+      try {
+        const rep = await fetch(FONCTION, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ j: jeton }),
+        });
+        if (!rep.ok) throw new Error(String(rep.status));
+        montrer("fait");
+      } catch (e) {
+        document.getElementById("erreur-envoi").hidden = false;
+        bouton.disabled = false;
+      }
+    });
+
+    charger();
+  </script>
+</body>
+</html>
